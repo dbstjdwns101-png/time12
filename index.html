@@ -178,9 +178,13 @@
     color: #a00000;
     font-weight: 700;
   }
-  .btn-done {
+  .row-buttons {
+    display: flex;
+    gap: 12px;
     margin-top: 12px;
-    min-height: 52px;
+  }
+  .row-buttons .btn { flex: 1; min-height: 52px; }
+  .btn-done {
     background: #1f6f3f;
     color: #ffffff;
   }
@@ -226,6 +230,18 @@
     background: #e8eef8;
     color: #1d3a6b;
     border: 1px solid #9fb3d6;
+  }
+  .row-cancel {
+    background: #ebe8e2;
+    border-color: #d9d3c7;
+  }
+  .row-cancel .row-date {
+    color: #5f5a52;
+  }
+  .row-status.status-cancel {
+    background: #dcd8d0;
+    color: #4a463f;
+    border-color: #b9b1a3;
   }
   .row-status.status-done {
     background: #e3f3e8;
@@ -437,7 +453,7 @@
       var item = r.item;
       var status = STATUS_NAMES[item.status] ? item.status : 'plan';
 
-      var li = makeEl('li', 'row');
+      var li = makeEl('li', status === 'cancel' ? 'row row-cancel' : 'row');
 
       var top = makeEl('div', 'row-top');
       top.appendChild(makeEl('span', 'row-date', showDate(item.date)));
@@ -455,6 +471,16 @@
         if (finishingId !== null && finishingId === item.id) {
           li.appendChild(makeFinishBox(item));
         } else {
+          var rowButtons = makeEl('div', 'row-buttons');
+
+          var cancelBtn = makeEl('button', 'btn btn-sub', '취소');
+          cancelBtn.type = 'button';
+          cancelBtn.addEventListener('click', function () {
+            item.status = 'cancel';
+            saveData();
+            drawList();
+          });
+
           var doneBtn = makeEl('button', 'btn btn-done', '완료');
           doneBtn.type = 'button';
           doneBtn.addEventListener('click', function () {
@@ -463,7 +489,10 @@
             var input = document.getElementById('finishPages');
             if (input) input.focus();
           });
-          li.appendChild(doneBtn);
+
+          rowButtons.appendChild(cancelBtn);
+          rowButtons.appendChild(doneBtn);
+          li.appendChild(rowButtons);
         }
       }
 
