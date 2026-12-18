@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>남은 수업과 진도 계산기</title>
+<style>
+  * { box-sizing: border-box; }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    font-size: 18px;
+    line-height: 1.5;
+    color: #1a1a1a;
+    background: #f4f1ea;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+
+  main {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 20px 16px 40px;
+  }
+
+  h1 {
+    font-size: 20px;
+    margin: 0 0 16px;
+    color: #333;
+  }
+
+  /* 1. 큰 숫자 두 개 */
+  .numbers {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .number-box {
+    background: #ffffff;
+    border: 2px solid #d9d3c7;
+    border-radius: 14px;
+    padding: 14px 12px;
+    text-align: center;
+    min-width: 0;
+  }
+  .number-label {
+    font-size: 18px;
+    color: #444;
+    margin: 0;
+  }
+  .number-value {
+    font-size: 44px;
+    font-weight: 800;
+    line-height: 1.2;
+    margin: 4px 0 0;
+    color: #111;
+  }
+
+  /* 2. 한 줄 요약 */
+  .summary {
+    margin: 14px 0 0;
+    text-align: center;
+    color: #333;
+  }
+
+  /* 3. 알림 문구 (필요할 때만 보임) */
+  .notice {
+    margin: 14px 0 0;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: #fff4d6;
+    border: 2px solid #b54708;
+    color: #5c2a00;
+    font-weight: 700;
+  }
+  .notice[hidden] { display: none; }
+
+  /* 4. 기록 목록 */
+  .list-section { margin-top: 24px; }
+  .list-section h2 {
+    font-size: 20px;
+    margin: 0 0 10px;
+  }
+  .list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .empty {
+    background: #ffffff;
+    border: 2px dashed #b9b1a3;
+    border-radius: 12px;
+    padding: 18px 14px;
+    color: #444;
+    text-align: center;
+    margin: 0;
+  }
+
+  /* 5. 맨 아래: 날짜 추가, 교재 전체 쪽수 */
+  .bottom {
+    margin-top: 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .btn {
+    display: block;
+    width: 100%;
+    min-height: 56px;
+    border: none;
+    border-radius: 12px;
+    font: inherit;
+    font-size: 20px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .btn-main {
+    background: #b54708;
+    color: #ffffff;
+  }
+  .btn-main:active { background: #8f3806; }
+
+  .field label {
+    display: block;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+  .field-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .field input {
+    flex: 1;
+    min-width: 0;
+    min-height: 56px;
+    padding: 8px 14px;
+    font: inherit;
+    font-size: 22px;
+    color: #111;
+    background: #ffffff;
+    border: 2px solid #8a8274;
+    border-radius: 12px;
+  }
+  .field input:focus {
+    outline: 3px solid #b54708;
+    outline-offset: 1px;
+  }
+  .unit { font-size: 20px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>남은 수업과 진도 계산기</h1>
+
+  <!-- 1. 큰 숫자 두 개 -->
+  <section class="numbers">
+    <div class="number-box">
+      <p class="number-label">남은 수업</p>
+      <p class="number-value" id="remainCount">–</p>
+    </div>
+    <div class="number-box">
+      <p class="number-label">한 번에</p>
+      <p class="number-value" id="perClass">–</p>
+    </div>
+  </section>
+
+  <!-- 2. 한 줄 요약 -->
+  <p class="summary" id="summary">날짜와 교재 쪽수를 넣어 주세요</p>
+
+  <!-- 3. 알림 문구 (필요할 때만 보임) -->
+  <p class="notice" id="notice" hidden></p>
+
+  <!-- 4. 기록 목록 -->
+  <section class="list-section">
+    <h2>수업 기록</h2>
+    <ul class="list" id="list"></ul>
+    <p class="empty" id="empty">아직 수업 날짜가 없어요.<br>아래 '날짜 추가' 버튼을 눌러 주세요.</p>
+  </section>
+
+  <!-- 5. 맨 아래 -->
+  <section class="bottom">
+    <button type="button" class="btn btn-main" id="addDate">날짜 추가</button>
+
+    <div class="field">
+      <label for="total">교재 전체 쪽수</label>
+      <div class="field-row">
+        <input type="number" id="total" inputmode="numeric" min="0" step="1">
+        <span class="unit">쪽</span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  // 아직 기능은 없어요. 다음 단계에서 저장과 날짜 추가를 넣어요.
+</script>
+</body>
+</html>
