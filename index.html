@@ -165,11 +165,55 @@
     border-radius: 12px;
     padding: 12px 14px;
     margin-bottom: 10px;
+  }
+  .row-top {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
     flex-wrap: wrap;
+  }
+  .row-late {
+    margin: 8px 0 0;
+    color: #a00000;
+    font-weight: 700;
+  }
+  .btn-done {
+    margin-top: 12px;
+    min-height: 52px;
+    background: #1f6f3f;
+    color: #ffffff;
+  }
+  .btn-done:active { background: #165230; }
+  .finish-box {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 2px solid #eeeae2;
+  }
+  .finish-box label {
+    display: block;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+  .finish-box input {
+    flex: 1;
+    min-width: 0;
+    min-height: 56px;
+    padding: 8px 14px;
+    font: inherit;
+    font-size: 22px;
+    color: #111;
+    background: #ffffff;
+    border: 2px solid #8a8274;
+    border-radius: 12px;
+  }
+  .finish-box input:focus {
+    outline: 3px solid #b54708;
+    outline-offset: 1px;
+  }
+  .finish-hint {
+    margin: 6px 0 0;
+    color: #444;
   }
   .row-date {
     font-size: 20px;
@@ -182,6 +226,11 @@
     background: #e8eef8;
     color: #1d3a6b;
     border: 1px solid #9fb3d6;
+  }
+  .row-status.status-done {
+    background: #e3f3e8;
+    color: #14532d;
+    border-color: #86c39a;
   }
 
   /* 날짜 넣는 칸 */
@@ -358,11 +407,22 @@
     return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   }
 
+  function makeEl(tag, className, text) {
+    var el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
+
+  // 지금 쪽수를 넣고 있는 줄 (한 번에 한 줄만 열림)
+  var finishingId = null;
+
   // 기록 목록을 날짜 순서대로 화면에 그림
   function drawList() {
     var listBox = document.getElementById('list');
     var emptyBox = document.getElementById('empty');
     listBox.innerHTML = '';
+    var today = todayText();
 
     var rows = state.list
       .map(function (item, i) { return { item: item, i: i }; })
@@ -374,23 +434,87 @@
       });
 
     rows.forEach(function (r) {
-      var li = document.createElement('li');
-      li.className = 'row';
+      var item = r.item;
+      var status = STATUS_NAMES[item.status] ? item.status : 'plan';
 
-      var date = document.createElement('span');
-      date.className = 'row-date';
-      date.textContent = showDate(r.item.date);
+      var li = makeEl('li', 'row');
 
-      var status = document.createElement('span');
-      status.className = 'row-status';
-      status.textContent = STATUS_NAMES[r.item.status] || '예정';
+      var top = makeEl('div', 'row-top');
+      top.appendChild(makeEl('span', 'row-date', showDate(item.date)));
+      var badgeText = status === 'done'
+        ? '완료 · ' + toCount(item.pages) + '쪽'
+        : STATUS_NAMES[status];
+      top.appendChild(makeEl('span', 'row-status status-' + status, badgeText));
+      li.appendChild(top);
 
-      li.appendChild(date);
-      li.appendChild(status);
+      if (status === 'plan' && item.date < today) {
+        li.appendChild(makeEl('p', 'row-late', '지난 수업 · 완료를 눌러 주세요'));
+      }
+
+      if (status === 'plan') {
+        if (finishingId !== null && finishingId === item.id) {
+          li.appendChild(makeFinishBox(item));
+        } else {
+          var doneBtn = makeEl('button', 'btn btn-done', '완료');
+          doneBtn.type = 'button';
+          doneBtn.addEventListener('click', function () {
+            finishingId = item.id;
+            drawList();
+            var input = document.getElementById('finishPages');
+            if (input) input.focus();
+          });
+          li.appendChild(doneBtn);
+        }
+      }
+
       listBox.appendChild(li);
     });
 
     emptyBox.hidden = rows.length > 0;
+  }
+
+  // "완료"를 누르면 나오는, 나간 쪽수 넣는 칸
+  function makeFinishBox(item) {
+    var box = makeEl('div', 'finish-box');
+
+    var label = makeEl('label', '', '그날 나간 쪽수');
+    label.htmlFor = 'finishPages';
+    box.appendChild(label);
+
+    var fieldRow = makeEl('div', 'field-row');
+    var input = makeEl('input');
+    input.type = 'number';
+    input.id = 'finishPages';
+    input.inputMode = 'numeric';
+    input.min = '0';
+    input.step = '1';
+    fieldRow.appendChild(input);
+    fieldRow.appendChild(makeEl('span', 'unit', '쪽'));
+    box.appendChild(fieldRow);
+
+    box.appendChild(makeEl('p', 'finish-hint', '진도를 못 나간 날은 비워 두거나 0을 넣어요.'));
+
+    var buttons = makeEl('div', 'panel-buttons');
+    var cancel = makeEl('button', 'btn btn-sub', '그만두기');
+    cancel.type = 'button';
+    cancel.addEventListener('click', function () {
+      finishingId = null;
+      drawList();
+    });
+    var ok = makeEl('button', 'btn btn-main', '넣기');
+    ok.type = 'button';
+    ok.addEventListener('click', function () {
+      item.status = 'done';
+      item.pages = toCount(input.value);
+      finishingId = null;
+      saveData();
+      drawList();
+    });
+    buttons.appendChild(cancel);
+    buttons.appendChild(ok);
+    box.appendChild(buttons);
+
+    return box;
   }
 
   drawList();
@@ -418,6 +542,15 @@
 
   document.getElementById('addOk').addEventListener('click', function () {
     if (!parseDate(newDate.value)) {
+      addError.textContent = '날짜를 골라 주세요';
+      addError.hidden = false;
+      return;
+    }
+    var already = state.list.some(function (item) {
+      return item && item.date === newDate.value;
+    });
+    if (already) {
+      addError.textContent = '이미 들어 있는 날짜예요';
       addError.hidden = false;
       return;
     }
