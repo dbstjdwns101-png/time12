@@ -157,6 +157,80 @@
     font-weight: 700;
   }
   .save-error[hidden] { display: none; }
+
+  /* 기록 한 줄 */
+  .row {
+    background: #ffffff;
+    border: 2px solid #d9d3c7;
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .row-date {
+    font-size: 20px;
+    font-weight: 700;
+  }
+  .row-status {
+    font-size: 18px;
+    padding: 2px 12px;
+    border-radius: 999px;
+    background: #e8eef8;
+    color: #1d3a6b;
+    border: 1px solid #9fb3d6;
+  }
+
+  /* 날짜 넣는 칸 */
+  .add-panel {
+    background: #ffffff;
+    border: 2px solid #b54708;
+    border-radius: 14px;
+    padding: 14px;
+  }
+  .add-panel[hidden], .btn[hidden] { display: none; }
+  .add-panel label {
+    display: block;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+  .add-panel input {
+    display: block;
+    width: 100%;
+    min-height: 56px;
+    padding: 8px 14px;
+    font: inherit;
+    font-size: 22px;
+    color: #111;
+    background: #ffffff;
+    border: 2px solid #8a8274;
+    border-radius: 12px;
+  }
+  .add-panel input:focus {
+    outline: 3px solid #b54708;
+    outline-offset: 1px;
+  }
+  .panel-buttons {
+    display: flex;
+    gap: 12px;
+    margin-top: 14px;
+  }
+  .panel-buttons .btn { flex: 1; }
+  .btn-sub {
+    background: #ffffff;
+    color: #333;
+    border: 2px solid #8a8274;
+  }
+  .btn-sub:active { background: #eeeae2; }
+  .add-error {
+    margin: 8px 0 0;
+    color: #a00000;
+    font-weight: 700;
+  }
+  .add-error[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -190,7 +264,19 @@
 
   <!-- 5. 맨 아래 -->
   <section class="bottom">
-    <button type="button" class="btn btn-main" id="addDate">날짜 추가</button>
+    <div>
+      <button type="button" class="btn btn-main" id="addDate">날짜 추가</button>
+
+      <div class="add-panel" id="addPanel" hidden>
+        <label for="newDate">수업 날짜</label>
+        <input type="date" id="newDate">
+        <p class="add-error" id="addError" hidden>날짜를 골라 주세요</p>
+        <div class="panel-buttons">
+          <button type="button" class="btn btn-sub" id="addCancel">그만두기</button>
+          <button type="button" class="btn btn-main" id="addOk">넣기</button>
+        </div>
+      </div>
+    </div>
 
     <div class="field">
       <label for="total">교재 전체 쪽수</label>
@@ -198,8 +284,9 @@
         <input type="number" id="total" inputmode="numeric" min="0" step="1">
         <span class="unit">쪽</span>
       </div>
-      <p class="save-error" id="saveError" role="alert" hidden>저장하지 못했어요</p>
     </div>
+
+    <p class="save-error" id="saveError" role="alert" hidden>저장하지 못했어요</p>
   </section>
 </main>
 
@@ -240,6 +327,105 @@
   }
 
   var state = loadData();
+
+  // 오늘 날짜 (휴대폰의 현지 날짜)를 "2026-12-18" 모양으로
+  function todayText() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+  // "2026-12-18" 모양인지 확인하고 날짜로 바꿈 (맞지 않으면 null)
+  function parseDate(text) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(text || ''));
+    if (!m) return null;
+    var y = Number(m[1]), mo = Number(m[2]), da = Number(m[3]);
+    var d = new Date(y, mo - 1, da);
+    if (d.getFullYear() !== y || d.getMonth() !== mo - 1 || d.getDate() !== da) return null;
+    return d;
+  }
+
+  // "12월 18일 (금)" 모양으로 보여 줌
+  var DAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
+  function showDate(text) {
+    var d = parseDate(text);
+    return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + DAY_NAMES[d.getDay()] + ')';
+  }
+
+  var STATUS_NAMES = { plan: '예정', done: '완료', cancel: '취소' };
+
+  function makeId() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }
+
+  // 기록 목록을 날짜 순서대로 화면에 그림
+  function drawList() {
+    var listBox = document.getElementById('list');
+    var emptyBox = document.getElementById('empty');
+    listBox.innerHTML = '';
+
+    var rows = state.list
+      .map(function (item, i) { return { item: item, i: i }; })
+      .filter(function (r) { return r.item && parseDate(r.item.date); })
+      .sort(function (a, b) {
+        if (a.item.date < b.item.date) return -1;
+        if (a.item.date > b.item.date) return 1;
+        return a.i - b.i;
+      });
+
+    rows.forEach(function (r) {
+      var li = document.createElement('li');
+      li.className = 'row';
+
+      var date = document.createElement('span');
+      date.className = 'row-date';
+      date.textContent = showDate(r.item.date);
+
+      var status = document.createElement('span');
+      status.className = 'row-status';
+      status.textContent = STATUS_NAMES[r.item.status] || '예정';
+
+      li.appendChild(date);
+      li.appendChild(status);
+      listBox.appendChild(li);
+    });
+
+    emptyBox.hidden = rows.length > 0;
+  }
+
+  drawList();
+
+  // 날짜 추가
+  var addButton = document.getElementById('addDate');
+  var addPanel = document.getElementById('addPanel');
+  var newDate = document.getElementById('newDate');
+  var addError = document.getElementById('addError');
+
+  addButton.addEventListener('click', function () {
+    newDate.value = todayText();
+    addError.hidden = true;
+    addButton.hidden = true;
+    addPanel.hidden = false;
+    newDate.focus();
+  });
+
+  function closePanel() {
+    addPanel.hidden = true;
+    addButton.hidden = false;
+  }
+
+  document.getElementById('addCancel').addEventListener('click', closePanel);
+
+  document.getElementById('addOk').addEventListener('click', function () {
+    if (!parseDate(newDate.value)) {
+      addError.hidden = false;
+      return;
+    }
+    state.list.push({ id: makeId(), date: newDate.value, status: 'plan', pages: 0 });
+    saveData();
+    drawList();
+    closePanel();
+  });
 
   // 교재 전체 쪽수 칸
   var totalInput = document.getElementById('total');
