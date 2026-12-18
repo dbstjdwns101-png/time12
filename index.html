@@ -35,28 +35,32 @@
   /* 1. 큰 숫자 두 개 */
   .numbers {
     display: grid;
-    grid-template-columns: 1fr 1fr;
     gap: 12px;
   }
   .number-box {
     background: #ffffff;
     border: 2px solid #d9d3c7;
     border-radius: 14px;
-    padding: 14px 12px;
-    text-align: center;
-    min-width: 0;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
   }
   .number-label {
-    font-size: 18px;
-    color: #444;
+    font-size: 20px;
+    font-weight: 700;
+    color: #333;
     margin: 0;
   }
   .number-value {
-    font-size: 44px;
+    font-size: 48px;
     font-weight: 800;
-    line-height: 1.2;
-    margin: 4px 0 0;
+    line-height: 1.15;
+    margin: 0;
     color: #111;
+    white-space: nowrap;
   }
 
   /* 2. 한 줄 요약 */
@@ -65,6 +69,8 @@
     text-align: center;
     color: #333;
   }
+
+  .nowrap { white-space: nowrap; }
 
   /* 3. 알림 문구 (필요할 때만 보임) */
   .notice {
@@ -500,6 +506,60 @@
     });
 
     emptyBox.hidden = rows.length > 0;
+    drawNumbers();
+  }
+
+  // 큰 숫자와 한 줄 요약 계산 (설계서 6번 계산 규칙)
+  function drawNumbers() {
+    var remainBox = document.getElementById('remainCount');
+    var perBox = document.getElementById('perClass');
+    var summaryBox = document.getElementById('summary');
+
+    var items = state.list.filter(function (item) {
+      return item && parseDate(item.date);
+    });
+
+    if (items.length === 0 || state.total <= 0) {
+      remainBox.textContent = '–';
+      perBox.textContent = '–';
+      summaryBox.textContent = '날짜와 교재 쪽수를 넣어 주세요';
+      return;
+    }
+
+    var allClasses = 0;   // 취소가 아닌 날 수
+    var doneClasses = 0;  // 완료인 날 수
+    var donePages = 0;    // 지금까지 나간 쪽수 합계
+    items.forEach(function (item) {
+      if (item.status === 'cancel') return;
+      allClasses++;
+      if (item.status === 'done') {
+        doneClasses++;
+        donePages += toCount(item.pages);
+      }
+    });
+
+    var remainClasses = allClasses - doneClasses;
+    var remainPages = Math.max(0, state.total - donePages);
+
+    remainBox.textContent = remainClasses + '번';
+
+    if (remainPages === 0) {
+      perBox.textContent = '0쪽';
+    } else if (remainClasses === 0) {
+      perBox.textContent = '–';
+    } else {
+      var low = Math.floor(remainPages / remainClasses);
+      var high = Math.ceil(remainPages / remainClasses);
+      perBox.textContent = low === high ? low + '쪽' : low + '~' + high + '쪽';
+    }
+
+    // 줄이 바뀌어야 하면 가운데 점에서 바뀌게 두 덩어리로 나눔
+    summaryBox.textContent = '';
+    summaryBox.appendChild(makeEl('span', 'nowrap',
+      '전체 ' + allClasses + '번 중 ' + doneClasses + '번 수업'));
+    summaryBox.appendChild(document.createTextNode(' · '));
+    summaryBox.appendChild(makeEl('span', 'nowrap',
+      '교재 ' + state.total + '쪽 중 ' + donePages + '쪽'));
   }
 
   // "완료"를 누르면 나오는, 나간 쪽수 넣는 칸
@@ -597,6 +657,7 @@
   totalInput.addEventListener('input', function () {
     state.total = toCount(totalInput.value);
     saveData();
+    drawNumbers();
   });
 
   // 칸을 벗어나면 저장된 값으로 정리해서 보여 줌 (예: -5 → 빈칸)
