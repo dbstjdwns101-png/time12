@@ -35,28 +35,32 @@
   /* 1. 큰 숫자 두 개 */
   .numbers {
     display: grid;
-    grid-template-columns: 1fr 1fr;
     gap: 12px;
   }
   .number-box {
     background: #ffffff;
     border: 2px solid #d9d3c7;
     border-radius: 14px;
-    padding: 14px 12px;
-    text-align: center;
-    min-width: 0;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
   }
   .number-label {
-    font-size: 18px;
-    color: #444;
+    font-size: 20px;
+    font-weight: 700;
+    color: #333;
     margin: 0;
   }
   .number-value {
-    font-size: 44px;
+    font-size: 48px;
     font-weight: 800;
-    line-height: 1.2;
-    margin: 4px 0 0;
+    line-height: 1.15;
+    margin: 0;
     color: #111;
+    white-space: nowrap;
   }
 
   /* 2. 한 줄 요약 */
@@ -65,6 +69,8 @@
     text-align: center;
     color: #333;
   }
+
+  .nowrap { white-space: nowrap; }
 
   /* 3. 알림 문구 (필요할 때만 보임) */
   .notice {
@@ -178,25 +184,33 @@
     color: #a00000;
     font-weight: 700;
   }
-  .btn-done {
+  .row-buttons {
+    display: flex;
+    gap: 12px;
     margin-top: 12px;
-    min-height: 52px;
+  }
+  .row-buttons .btn { flex: 1; min-height: 52px; }
+  .btn-done {
     background: #1f6f3f;
     color: #ffffff;
   }
   .btn-done:active { background: #165230; }
-  .finish-box {
+  .row-buttons-end { justify-content: flex-end; }
+  .row-buttons-end .btn { flex: 0 0 auto; padding: 0 24px; width: auto; }
+  .btn-edit { color: #1a1a1a; }
+
+  .edit-box, .finish-box {
     margin-top: 12px;
     padding-top: 12px;
     border-top: 2px solid #eeeae2;
   }
-  .finish-box label {
+  .edit-box label, .edit-label {
     display: block;
     font-weight: 700;
-    margin-bottom: 6px;
+    margin: 12px 0 6px;
   }
-  .finish-box input {
-    flex: 1;
+  .edit-box label:first-child { margin-top: 0; }
+  .edit-box input, .finish-box input {
     min-width: 0;
     min-height: 56px;
     padding: 8px 14px;
@@ -207,9 +221,41 @@
     border: 2px solid #8a8274;
     border-radius: 12px;
   }
-  .finish-box input:focus {
+  .edit-box input[type="date"] { display: block; width: 100%; }
+  .edit-box .field-row input, .finish-box .field-row input { flex: 1; }
+  .edit-box input:focus, .finish-box input:focus {
     outline: 3px solid #b54708;
     outline-offset: 1px;
+  }
+  .edit-pages[hidden] { display: none; }
+  .choices {
+    display: flex;
+    gap: 10px;
+  }
+  .btn-choice {
+    flex: 1;
+    min-height: 52px;
+    background: #ffffff;
+    color: #333;
+    border: 2px solid #8a8274;
+    font-size: 19px;
+  }
+  .btn-choice.is-on {
+    background: #1d3a6b;
+    color: #ffffff;
+    border-color: #1d3a6b;
+  }
+  .btn-delete {
+    margin-top: 16px;
+    min-height: 52px;
+    background: #ffffff;
+    color: #a00000;
+    border: 2px solid #a00000;
+    font-size: 19px;
+  }
+  .btn-delete.is-armed {
+    background: #a00000;
+    color: #ffffff;
   }
   .finish-hint {
     margin: 6px 0 0;
@@ -226,6 +272,18 @@
     background: #e8eef8;
     color: #1d3a6b;
     border: 1px solid #9fb3d6;
+  }
+  .row-cancel {
+    background: #ebe8e2;
+    border-color: #d9d3c7;
+  }
+  .row-cancel .row-date {
+    color: #5f5a52;
+  }
+  .row-status.status-cancel {
+    background: #dcd8d0;
+    color: #4a463f;
+    border-color: #b9b1a3;
   }
   .row-status.status-done {
     background: #e3f3e8;
@@ -414,8 +472,27 @@
     return el;
   }
 
-  // 지금 쪽수를 넣고 있는 줄 (한 번에 한 줄만 열림)
-  var finishingId = null;
+  // 지금 열려 있는 줄과 무엇을 하는 중인지 (한 번에 한 줄만 열림)
+  var openItem = null;   // 열려 있는 기록
+  var openMode = null;   // 'finish' = 쪽수 넣는 중, 'edit' = 고치는 중
+
+  function openRow(item, mode) {
+    openItem = item;
+    openMode = mode;
+    drawList();
+  }
+  function closeRow() {
+    openItem = null;
+    openMode = null;
+    drawList();
+  }
+
+  function makeButton(className, text, onClick) {
+    var btn = makeEl('button', 'btn ' + className, text);
+    btn.type = 'button';
+    btn.addEventListener('click', onClick);
+    return btn;
+  }
 
   // 기록 목록을 날짜 순서대로 화면에 그림
   function drawList() {
@@ -436,8 +513,9 @@
     rows.forEach(function (r) {
       var item = r.item;
       var status = STATUS_NAMES[item.status] ? item.status : 'plan';
+      var isOpen = openItem === item;
 
-      var li = makeEl('li', 'row');
+      var li = makeEl('li', status === 'cancel' ? 'row row-cancel' : 'row');
 
       var top = makeEl('div', 'row-top');
       top.appendChild(makeEl('span', 'row-date', showDate(item.date)));
@@ -451,26 +529,142 @@
         li.appendChild(makeEl('p', 'row-late', '지난 수업 · 완료를 눌러 주세요'));
       }
 
-      if (status === 'plan') {
-        if (finishingId !== null && finishingId === item.id) {
-          li.appendChild(makeFinishBox(item));
-        } else {
-          var doneBtn = makeEl('button', 'btn btn-done', '완료');
-          doneBtn.type = 'button';
-          doneBtn.addEventListener('click', function () {
-            finishingId = item.id;
+      if (isOpen && openMode === 'finish') {
+        li.appendChild(makeFinishBox(item));
+      } else if (isOpen && openMode === 'edit') {
+        li.appendChild(makeEditBox(item));
+      } else {
+        var rowButtons = makeEl('div', 'row-buttons');
+        if (status === 'plan') {
+          rowButtons.appendChild(makeButton('btn-sub', '취소', function () {
+            item.status = 'cancel';
+            saveData();
             drawList();
+          }));
+          rowButtons.appendChild(makeButton('btn-done', '완료', function () {
+            openRow(item, 'finish');
             var input = document.getElementById('finishPages');
             if (input) input.focus();
-          });
-          li.appendChild(doneBtn);
+          }));
+        } else {
+          rowButtons.className = 'row-buttons row-buttons-end';
         }
+        rowButtons.appendChild(makeButton('btn-sub btn-edit', '고치기', function () {
+          openRow(item, 'edit');
+        }));
+        li.appendChild(rowButtons);
       }
 
       listBox.appendChild(li);
     });
 
     emptyBox.hidden = rows.length > 0;
+    drawNumbers();
+  }
+
+  // "고치기"를 누르면 나오는 칸: 날짜·상태·쪽수 바꾸기, 지우기
+  function makeEditBox(item) {
+    var box = makeEl('div', 'edit-box');
+    var chosen = STATUS_NAMES[item.status] ? item.status : 'plan';
+
+    // 날짜
+    var dateLabel = makeEl('label', '', '날짜');
+    dateLabel.htmlFor = 'editDate';
+    box.appendChild(dateLabel);
+    var dateInput = makeEl('input');
+    dateInput.type = 'date';
+    dateInput.id = 'editDate';
+    dateInput.value = item.date;
+    box.appendChild(dateInput);
+
+    // 상태
+    box.appendChild(makeEl('p', 'edit-label', '상태'));
+    var choices = makeEl('div', 'choices');
+    var choiceButtons = {};
+    ['plan', 'done', 'cancel'].forEach(function (key) {
+      var btn = makeButton('btn-choice', STATUS_NAMES[key], function () {
+        chosen = key;
+        showChoice();
+      });
+      choiceButtons[key] = btn;
+      choices.appendChild(btn);
+    });
+    box.appendChild(choices);
+
+    // 쪽수 (완료일 때만 보임)
+    var pagesArea = makeEl('div', 'edit-pages');
+    var pagesLabel = makeEl('label', '', '나간 쪽수');
+    pagesLabel.htmlFor = 'editPages';
+    pagesArea.appendChild(pagesLabel);
+    var fieldRow = makeEl('div', 'field-row');
+    var pagesInput = makeEl('input');
+    pagesInput.type = 'number';
+    pagesInput.id = 'editPages';
+    pagesInput.inputMode = 'numeric';
+    pagesInput.min = '0';
+    pagesInput.step = '1';
+    pagesInput.value = String(toCount(item.pages));
+    fieldRow.appendChild(pagesInput);
+    fieldRow.appendChild(makeEl('span', 'unit', '쪽'));
+    pagesArea.appendChild(fieldRow);
+    box.appendChild(pagesArea);
+
+    function showChoice() {
+      Object.keys(choiceButtons).forEach(function (key) {
+        var on = key === chosen;
+        choiceButtons[key].classList.toggle('is-on', on);
+        choiceButtons[key].setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      pagesArea.hidden = chosen !== 'done';
+    }
+    showChoice();
+
+    var error = makeEl('p', 'add-error');
+    error.hidden = true;
+    box.appendChild(error);
+
+    // 바꾸기 / 그만두기
+    var buttons = makeEl('div', 'panel-buttons');
+    buttons.appendChild(makeButton('btn-sub', '그만두기', closeRow));
+    buttons.appendChild(makeButton('btn-main', '바꾸기', function () {
+      if (!parseDate(dateInput.value)) {
+        error.textContent = '날짜를 골라 주세요';
+        error.hidden = false;
+        return;
+      }
+      var already = state.list.some(function (other) {
+        return other !== item && other && other.date === dateInput.value;
+      });
+      if (already) {
+        error.textContent = '이미 들어 있는 날짜예요';
+        error.hidden = false;
+        return;
+      }
+      item.date = dateInput.value;
+      item.status = chosen;
+      item.pages = chosen === 'done' ? toCount(pagesInput.value) : 0;
+      saveData();
+      closeRow();
+    }));
+    box.appendChild(buttons);
+
+    // 지우기 (두 번 눌러야 지워짐)
+    var armed = false;
+    var deleteBtn = makeButton('btn-delete', '이 날짜 지우기', function () {
+      if (!armed) {
+        armed = true;
+        deleteBtn.textContent = '한 번 더 누르면 지워져요';
+        deleteBtn.classList.add('is-armed');
+        return;
+      }
+      var index = state.list.indexOf(item);
+      if (index !== -1) state.list.splice(index, 1);
+      saveData();
+      closeRow();
+    });
+    box.appendChild(deleteBtn);
+
+    return box;
   }
 
   // "완료"를 누르면 나오는, 나간 쪽수 넣는 칸
@@ -495,27 +689,83 @@
     box.appendChild(makeEl('p', 'finish-hint', '진도를 못 나간 날은 비워 두거나 0을 넣어요.'));
 
     var buttons = makeEl('div', 'panel-buttons');
-    var cancel = makeEl('button', 'btn btn-sub', '그만두기');
-    cancel.type = 'button';
-    cancel.addEventListener('click', function () {
-      finishingId = null;
-      drawList();
-    });
-    var ok = makeEl('button', 'btn btn-main', '넣기');
-    ok.type = 'button';
-    ok.addEventListener('click', function () {
+    buttons.appendChild(makeButton('btn-sub', '그만두기', closeRow));
+    buttons.appendChild(makeButton('btn-main', '넣기', function () {
       item.status = 'done';
       item.pages = toCount(input.value);
-      finishingId = null;
       saveData();
-      drawList();
-    });
-    buttons.appendChild(cancel);
-    buttons.appendChild(ok);
+      closeRow();
+    }));
     box.appendChild(buttons);
 
     return box;
   }
+
+  // 큰 숫자와 한 줄 요약 계산 (설계서 6번 계산 규칙)
+  function drawNumbers() {
+    var remainBox = document.getElementById('remainCount');
+    var perBox = document.getElementById('perClass');
+    var summaryBox = document.getElementById('summary');
+    var noticeBox = document.getElementById('notice');
+    noticeBox.hidden = true;
+    noticeBox.textContent = '';
+
+    var items = state.list.filter(function (item) {
+      return item && parseDate(item.date);
+    });
+
+    if (items.length === 0 || state.total <= 0) {
+      remainBox.textContent = '–';
+      perBox.textContent = '–';
+      summaryBox.textContent = '날짜와 교재 쪽수를 넣어 주세요';
+      return;
+    }
+
+    var allClasses = 0;   // 취소가 아닌 날 수
+    var doneClasses = 0;  // 완료인 날 수
+    var donePages = 0;    // 지금까지 나간 쪽수 합계
+    items.forEach(function (item) {
+      if (item.status === 'cancel') return;
+      allClasses++;
+      if (item.status === 'done') {
+        doneClasses++;
+        donePages += toCount(item.pages);
+      }
+    });
+
+    var remainClasses = allClasses - doneClasses;
+    var remainPages = Math.max(0, state.total - donePages);
+
+    remainBox.textContent = remainClasses + '번';
+
+    // 알림 문구 (필요할 때만)
+    if (remainClasses === 0 && remainPages > 0) {
+      noticeBox.textContent = '보강이 필요해요. 아직 ' + remainPages + '쪽이 남았어요.';
+      noticeBox.hidden = false;
+    } else if (remainPages === 0 && remainClasses > 0) {
+      noticeBox.textContent = '남은 ' + remainClasses + '번은 복습 가능해요';
+      noticeBox.hidden = false;
+    }
+
+    if (remainPages === 0) {
+      perBox.textContent = '0쪽';
+    } else if (remainClasses === 0) {
+      perBox.textContent = '–';
+    } else {
+      var low = Math.floor(remainPages / remainClasses);
+      var high = Math.ceil(remainPages / remainClasses);
+      perBox.textContent = low === high ? low + '쪽' : low + '~' + high + '쪽';
+    }
+
+    // 줄이 바뀌어야 하면 가운데 점에서 바뀌게 두 덩어리로 나눔
+    summaryBox.textContent = '';
+    summaryBox.appendChild(makeEl('span', 'nowrap',
+      '전체 ' + allClasses + '번 중 ' + doneClasses + '번 수업'));
+    summaryBox.appendChild(document.createTextNode(' · '));
+    summaryBox.appendChild(makeEl('span', 'nowrap',
+      '교재 ' + state.total + '쪽 중 ' + donePages + '쪽'));
+  }
+
 
   drawList();
 
@@ -568,6 +818,7 @@
   totalInput.addEventListener('input', function () {
     state.total = toCount(totalInput.value);
     saveData();
+    drawNumbers();
   });
 
   // 칸을 벗어나면 저장된 값으로 정리해서 보여 줌 (예: -5 → 빈칸)
