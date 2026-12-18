@@ -150,6 +150,13 @@
     outline-offset: 1px;
   }
   .unit { font-size: 20px; }
+
+  .save-error {
+    margin: 8px 0 0;
+    color: #a00000;
+    font-weight: 700;
+  }
+  .save-error[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -191,12 +198,63 @@
         <input type="number" id="total" inputmode="numeric" min="0" step="1">
         <span class="unit">쪽</span>
       </div>
+      <p class="save-error" id="saveError" role="alert" hidden>저장하지 못했어요</p>
     </div>
   </section>
 </main>
 
 <script>
-  // 아직 기능은 없어요. 다음 단계에서 저장과 날짜 추가를 넣어요.
+  var STORAGE_KEY = 'class-planner-v1';
+
+  // 빈칸·음수·글자는 0, 소수는 버림
+  function toCount(value) {
+    var n = Math.floor(Number(value));
+    return isFinite(n) && n > 0 ? n : 0;
+  }
+
+  // 저장된 기록 읽기. 없거나 깨져 있으면 빈 상태로 시작하고, 저장된 값은 건드리지 않아요.
+  function loadData() {
+    var empty = { total: 0, list: [] };
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return empty;
+      var data = JSON.parse(raw);
+      if (!data || typeof data !== 'object') return empty;
+      return {
+        total: toCount(data.total),
+        list: Array.isArray(data.list) ? data.list : []
+      };
+    } catch (e) {
+      return empty;
+    }
+  }
+
+  function saveData() {
+    var errorBox = document.getElementById('saveError');
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      errorBox.hidden = true;
+    } catch (e) {
+      errorBox.hidden = false;
+    }
+  }
+
+  var state = loadData();
+
+  // 교재 전체 쪽수 칸
+  var totalInput = document.getElementById('total');
+  totalInput.value = state.total > 0 ? String(state.total) : '';
+
+  // 글자를 넣을 때마다 바로 저장
+  totalInput.addEventListener('input', function () {
+    state.total = toCount(totalInput.value);
+    saveData();
+  });
+
+  // 칸을 벗어나면 저장된 값으로 정리해서 보여 줌 (예: -5 → 빈칸)
+  totalInput.addEventListener('change', function () {
+    totalInput.value = state.total > 0 ? String(state.total) : '';
+  });
 </script>
 </body>
 </html>
