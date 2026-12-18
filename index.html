@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>남은 수업과 진도 계산기</title>
+<style>
+  * { box-sizing: border-box; }
+
+  html { -webkit-text-size-adjust: 100%; }
+
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    font-size: 18px;
+    line-height: 1.5;
+    color: #1a1a1a;
+    background: #f4f1ea;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+
+  main {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 20px 16px 40px;
+  }
+
+  h1 {
+    font-size: 20px;
+    margin: 0 0 16px;
+    color: #333;
+  }
+
+  /* 1. 큰 숫자 두 개 */
+  .numbers {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  .number-box {
+    background: #ffffff;
+    border: 2px solid #d9d3c7;
+    border-radius: 14px;
+    padding: 14px 12px;
+    text-align: center;
+    min-width: 0;
+  }
+  .number-label {
+    font-size: 18px;
+    color: #444;
+    margin: 0;
+  }
+  .number-value {
+    font-size: 44px;
+    font-weight: 800;
+    line-height: 1.2;
+    margin: 4px 0 0;
+    color: #111;
+  }
+
+  /* 2. 한 줄 요약 */
+  .summary {
+    margin: 14px 0 0;
+    text-align: center;
+    color: #333;
+  }
+
+  /* 3. 알림 문구 (필요할 때만 보임) */
+  .notice {
+    margin: 14px 0 0;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: #fff4d6;
+    border: 2px solid #b54708;
+    color: #5c2a00;
+    font-weight: 700;
+  }
+  .notice[hidden] { display: none; }
+
+  /* 4. 기록 목록 */
+  .list-section { margin-top: 24px; }
+  .list-section h2 {
+    font-size: 20px;
+    margin: 0 0 10px;
+  }
+  .list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .empty {
+    background: #ffffff;
+    border: 2px dashed #b9b1a3;
+    border-radius: 12px;
+    padding: 18px 14px;
+    color: #444;
+    text-align: center;
+    margin: 0;
+  }
+
+  /* 5. 맨 아래: 날짜 추가, 교재 전체 쪽수 */
+  .bottom {
+    margin-top: 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .btn {
+    display: block;
+    width: 100%;
+    min-height: 56px;
+    border: none;
+    border-radius: 12px;
+    font: inherit;
+    font-size: 20px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .btn-main {
+    background: #b54708;
+    color: #ffffff;
+  }
+  .btn-main:active { background: #8f3806; }
+
+  .field label {
+    display: block;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+  .field-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .field input {
+    flex: 1;
+    min-width: 0;
+    min-height: 56px;
+    padding: 8px 14px;
+    font: inherit;
+    font-size: 22px;
+    color: #111;
+    background: #ffffff;
+    border: 2px solid #8a8274;
+    border-radius: 12px;
+  }
+  .field input:focus {
+    outline: 3px solid #b54708;
+    outline-offset: 1px;
+  }
+  .unit { font-size: 20px; }
+
+  .save-error {
+    margin: 8px 0 0;
+    color: #a00000;
+    font-weight: 700;
+  }
+  .save-error[hidden] { display: none; }
+
+  /* 기록 한 줄 */
+  .row {
+    background: #ffffff;
+    border: 2px solid #d9d3c7;
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+  }
+  .row-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .row-late {
+    margin: 8px 0 0;
+    color: #a00000;
+    font-weight: 700;
+  }
+  .btn-done {
+    margin-top: 12px;
+    min-height: 52px;
+    background: #1f6f3f;
+    color: #ffffff;
+  }
+  .btn-done:active { background: #165230; }
+  .finish-box {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 2px solid #eeeae2;
+  }
+  .finish-box label {
+    display: block;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+  .finish-box input {
+    flex: 1;
+    min-width: 0;
+    min-height: 56px;
+    padding: 8px 14px;
+    font: inherit;
+    font-size: 22px;
+    color: #111;
+    background: #ffffff;
+    border: 2px solid #8a8274;
+    border-radius: 12px;
+  }
+  .finish-box input:focus {
+    outline: 3px solid #b54708;
+    outline-offset: 1px;
+  }
+  .finish-hint {
+    margin: 6px 0 0;
+    color: #444;
+  }
+  .row-date {
+    font-size: 20px;
+    font-weight: 700;
+  }
+  .row-status {
+    font-size: 18px;
+    padding: 2px 12px;
+    border-radius: 999px;
+    background: #e8eef8;
+    color: #1d3a6b;
+    border: 1px solid #9fb3d6;
+  }
+  .row-status.status-done {
+    background: #e3f3e8;
+    color: #14532d;
+    border-color: #86c39a;
+  }
+
+  /* 날짜 넣는 칸 */
+  .add-panel {
+    background: #ffffff;
+    border: 2px solid #b54708;
+    border-radius: 14px;
+    padding: 14px;
+  }
+  .add-panel[hidden], .btn[hidden] { display: none; }
+  .add-panel label {
+    display: block;
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+  .add-panel input {
+    display: block;
+    width: 100%;
+    min-height: 56px;
+    padding: 8px 14px;
+    font: inherit;
+    font-size: 22px;
+    color: #111;
+    background: #ffffff;
+    border: 2px solid #8a8274;
+    border-radius: 12px;
+  }
+  .add-panel input:focus {
+    outline: 3px solid #b54708;
+    outline-offset: 1px;
+  }
+  .panel-buttons {
+    display: flex;
+    gap: 12px;
+    margin-top: 14px;
+  }
+  .panel-buttons .btn { flex: 1; }
+  .btn-sub {
+    background: #ffffff;
+    color: #333;
+    border: 2px solid #8a8274;
+  }
+  .btn-sub:active { background: #eeeae2; }
+  .add-error {
+    margin: 8px 0 0;
+    color: #a00000;
+    font-weight: 700;
+  }
+  .add-error[hidden] { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>남은 수업과 진도 계산기</h1>
+
+  <!-- 1. 큰 숫자 두 개 -->
+  <section class="numbers">
+    <div class="number-box">
+      <p class="number-label">남은 수업</p>
+      <p class="number-value" id="remainCount">–</p>
+    </div>
+    <div class="number-box">
+      <p class="number-label">한 번에</p>
+      <p class="number-value" id="perClass">–</p>
+    </div>
+  </section>
+
+  <!-- 2. 한 줄 요약 -->
+  <p class="summary" id="summary">날짜와 교재 쪽수를 넣어 주세요</p>
+
+  <!-- 3. 알림 문구 (필요할 때만 보임) -->
+  <p class="notice" id="notice" hidden></p>
+
+  <!-- 4. 기록 목록 -->
+  <section class="list-section">
+    <h2>수업 기록</h2>
+    <ul class="list" id="list"></ul>
+    <p class="empty" id="empty">아직 수업 날짜가 없어요.<br>아래 '날짜 추가' 버튼을 눌러 주세요.</p>
+  </section>
+
+  <!-- 5. 맨 아래 -->
+  <section class="bottom">
+    <div>
+      <button type="button" class="btn btn-main" id="addDate">날짜 추가</button>
+
+      <div class="add-panel" id="addPanel" hidden>
+        <label for="newDate">수업 날짜</label>
+        <input type="date" id="newDate">
+        <p class="add-error" id="addError" hidden>날짜를 골라 주세요</p>
+        <div class="panel-buttons">
+          <button type="button" class="btn btn-sub" id="addCancel">그만두기</button>
+          <button type="button" class="btn btn-main" id="addOk">넣기</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="total">교재 전체 쪽수</label>
+      <div class="field-row">
+        <input type="number" id="total" inputmode="numeric" min="0" step="1">
+        <span class="unit">쪽</span>
+      </div>
+    </div>
+
+    <p class="save-error" id="saveError" role="alert" hidden>저장하지 못했어요</p>
+  </section>
+</main>
+
+<script>
+  var STORAGE_KEY = 'class-planner-v1';
+
+  // 빈칸·음수·글자는 0, 소수는 버림
+  function toCount(value) {
+    var n = Math.floor(Number(value));
+    return isFinite(n) && n > 0 ? n : 0;
+  }
+
+  // 저장된 기록 읽기. 없거나 깨져 있으면 빈 상태로 시작하고, 저장된 값은 건드리지 않아요.
+  function loadData() {
+    var empty = { total: 0, list: [] };
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return empty;
+      var data = JSON.parse(raw);
+      if (!data || typeof data !== 'object') return empty;
+      return {
+        total: toCount(data.total),
+        list: Array.isArray(data.list) ? data.list : []
+      };
+    } catch (e) {
+      return empty;
+    }
+  }
+
+  function saveData() {
+    var errorBox = document.getElementById('saveError');
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      errorBox.hidden = true;
+    } catch (e) {
+      errorBox.hidden = false;
+    }
+  }
+
+  var state = loadData();
+
+  // 오늘 날짜 (휴대폰의 현지 날짜)를 "2026-12-18" 모양으로
+  function todayText() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+  // "2026-12-18" 모양인지 확인하고 날짜로 바꿈 (맞지 않으면 null)
+  function parseDate(text) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(text || ''));
+    if (!m) return null;
+    var y = Number(m[1]), mo = Number(m[2]), da = Number(m[3]);
+    var d = new Date(y, mo - 1, da);
+    if (d.getFullYear() !== y || d.getMonth() !== mo - 1 || d.getDate() !== da) return null;
+    return d;
+  }
+
+  // "12월 18일 (금)" 모양으로 보여 줌
+  var DAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
+  function showDate(text) {
+    var d = parseDate(text);
+    return (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + DAY_NAMES[d.getDay()] + ')';
+  }
+
+  var STATUS_NAMES = { plan: '예정', done: '완료', cancel: '취소' };
+
+  function makeId() {
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  }
+
+  function makeEl(tag, className, text) {
+    var el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
+
+  // 지금 쪽수를 넣고 있는 줄 (한 번에 한 줄만 열림)
+  var finishingId = null;
+
+  // 기록 목록을 날짜 순서대로 화면에 그림
+  function drawList() {
+    var listBox = document.getElementById('list');
+    var emptyBox = document.getElementById('empty');
+    listBox.innerHTML = '';
+    var today = todayText();
+
+    var rows = state.list
+      .map(function (item, i) { return { item: item, i: i }; })
+      .filter(function (r) { return r.item && parseDate(r.item.date); })
+      .sort(function (a, b) {
+        if (a.item.date < b.item.date) return -1;
+        if (a.item.date > b.item.date) return 1;
+        return a.i - b.i;
+      });
+
+    rows.forEach(function (r) {
+      var item = r.item;
+      var status = STATUS_NAMES[item.status] ? item.status : 'plan';
+
+      var li = makeEl('li', 'row');
+
+      var top = makeEl('div', 'row-top');
+      top.appendChild(makeEl('span', 'row-date', showDate(item.date)));
+      var badgeText = status === 'done'
+        ? '완료 · ' + toCount(item.pages) + '쪽'
+        : STATUS_NAMES[status];
+      top.appendChild(makeEl('span', 'row-status status-' + status, badgeText));
+      li.appendChild(top);
+
+      if (status === 'plan' && item.date < today) {
+        li.appendChild(makeEl('p', 'row-late', '지난 수업 · 완료를 눌러 주세요'));
+      }
+
+      if (status === 'plan') {
+        if (finishingId !== null && finishingId === item.id) {
+          li.appendChild(makeFinishBox(item));
+        } else {
+          var doneBtn = makeEl('button', 'btn btn-done', '완료');
+          doneBtn.type = 'button';
+          doneBtn.addEventListener('click', function () {
+            finishingId = item.id;
+            drawList();
+            var input = document.getElementById('finishPages');
+            if (input) input.focus();
+          });
+          li.appendChild(doneBtn);
+        }
+      }
+
+      listBox.appendChild(li);
+    });
+
+    emptyBox.hidden = rows.length > 0;
+  }
+
+  // "완료"를 누르면 나오는, 나간 쪽수 넣는 칸
+  function makeFinishBox(item) {
+    var box = makeEl('div', 'finish-box');
+
+    var label = makeEl('label', '', '그날 나간 쪽수');
+    label.htmlFor = 'finishPages';
+    box.appendChild(label);
+
+    var fieldRow = makeEl('div', 'field-row');
+    var input = makeEl('input');
+    input.type = 'number';
+    input.id = 'finishPages';
+    input.inputMode = 'numeric';
+    input.min = '0';
+    input.step = '1';
+    fieldRow.appendChild(input);
+    fieldRow.appendChild(makeEl('span', 'unit', '쪽'));
+    box.appendChild(fieldRow);
+
+    box.appendChild(makeEl('p', 'finish-hint', '진도를 못 나간 날은 비워 두거나 0을 넣어요.'));
+
+    var buttons = makeEl('div', 'panel-buttons');
+    var cancel = makeEl('button', 'btn btn-sub', '그만두기');
+    cancel.type = 'button';
+    cancel.addEventListener('click', function () {
+      finishingId = null;
+      drawList();
+    });
+    var ok = makeEl('button', 'btn btn-main', '넣기');
+    ok.type = 'button';
+    ok.addEventListener('click', function () {
+      item.status = 'done';
+      item.pages = toCount(input.value);
+      finishingId = null;
+      saveData();
+      drawList();
+    });
+    buttons.appendChild(cancel);
+    buttons.appendChild(ok);
+    box.appendChild(buttons);
+
+    return box;
+  }
+
+  drawList();
+
+  // 날짜 추가
+  var addButton = document.getElementById('addDate');
+  var addPanel = document.getElementById('addPanel');
+  var newDate = document.getElementById('newDate');
+  var addError = document.getElementById('addError');
+
+  addButton.addEventListener('click', function () {
+    newDate.value = todayText();
+    addError.hidden = true;
+    addButton.hidden = true;
+    addPanel.hidden = false;
+    newDate.focus();
+  });
+
+  function closePanel() {
+    addPanel.hidden = true;
+    addButton.hidden = false;
+  }
+
+  document.getElementById('addCancel').addEventListener('click', closePanel);
+
+  document.getElementById('addOk').addEventListener('click', function () {
+    if (!parseDate(newDate.value)) {
+      addError.textContent = '날짜를 골라 주세요';
+      addError.hidden = false;
+      return;
+    }
+    var already = state.list.some(function (item) {
+      return item && item.date === newDate.value;
+    });
+    if (already) {
+      addError.textContent = '이미 들어 있는 날짜예요';
+      addError.hidden = false;
+      return;
+    }
+    state.list.push({ id: makeId(), date: newDate.value, status: 'plan', pages: 0 });
+    saveData();
+    drawList();
+    closePanel();
+  });
+
+  // 교재 전체 쪽수 칸
+  var totalInput = document.getElementById('total');
+  totalInput.value = state.total > 0 ? String(state.total) : '';
+
+  // 글자를 넣을 때마다 바로 저장
+  totalInput.addEventListener('input', function () {
+    state.total = toCount(totalInput.value);
+    saveData();
+  });
+
+  // 칸을 벗어나면 저장된 값으로 정리해서 보여 줌 (예: -5 → 빈칸)
+  totalInput.addEventListener('change', function () {
+    totalInput.value = state.total > 0 ? String(state.total) : '';
+  });
+</script>
+</body>
+</html>
