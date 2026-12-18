@@ -514,6 +514,9 @@
     var remainBox = document.getElementById('remainCount');
     var perBox = document.getElementById('perClass');
     var summaryBox = document.getElementById('summary');
+    var noticeBox = document.getElementById('notice');
+    noticeBox.hidden = true;
+    noticeBox.textContent = '';
 
     var items = state.list.filter(function (item) {
       return item && parseDate(item.date);
@@ -542,6 +545,15 @@
     var remainPages = Math.max(0, state.total - donePages);
 
     remainBox.textContent = remainClasses + '번';
+
+    // 알림 문구 (필요할 때만)
+    if (remainClasses === 0 && remainPages > 0) {
+      noticeBox.textContent = '보강이 필요해요. 아직 ' + remainPages + '쪽이 남았어요.';
+      noticeBox.hidden = false;
+    } else if (remainPages === 0 && remainClasses > 0) {
+      noticeBox.textContent = '남은 ' + remainClasses + '번은 복습 가능해요';
+      noticeBox.hidden = false;
+    }
 
     if (remainPages === 0) {
       perBox.textContent = '0쪽';
